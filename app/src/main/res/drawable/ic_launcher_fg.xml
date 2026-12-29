@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 2x2 pixel-art L-block emblem -->
+    <path android:fillColor="#F25961" android:pathData="M28,28h24v24h-24z" />
+    <path android:fillColor="#FF8E94" android:pathData="M30,30h20v3h-20z" />
+    <path android:fillColor="#3DC78F" android:pathData="M28,56h24v24h-24z" />
+    <path android:fillColor="#7CEBC0" android:pathData="M30,58h20v3h-20z" />
+    <path android:fillColor="#479EF5" android:pathData="M56,56h24v24h-24z" />
+    <path android:fillColor="#87C4FF" android:pathData="M58,58h20v3h-20z" />
+    <path android:fillColor="#FAC240" android:pathData="M56,28h24v24h-24z" />
+    <path android:fillColor="#FFE28A" android:pathData="M58,30h20v3h-20z" />
+</vector>

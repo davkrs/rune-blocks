@@ -1,0 +1,82 @@
+name: Build Signed RuStore APK & AAB
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Prepare Release Keystore
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/sign"
+          KS_PATH="$RUNNER_TEMP/sign/release.keystore"
+
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$KS_PATH"
+            echo "generated=false" >> $GITHUB_OUTPUT
+          else
+            keytool -genkeypair -v \
+              -keystore "$KS_PATH" \
+              -alias runeblocks \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass runeblocks123 -keypass runeblocks123 \
+              -dname "CN=RuneBlocks, OU=Games, O=RuneStudio, L=Moscow, S=Moscow, C=RU"
+            echo "generated=true" >> $GITHUB_OUTPUT
+          fi
+
+          echo "KEYSTORE_PATH=$KS_PATH" >> $GITHUB_ENV
+          echo "KEYSTORE_PASSWORD=${KEYSTORE_PASSWORD:-runeblocks123}" >> $GITHUB_ENV
+          echo "KEY_ALIAS=${KEY_ALIAS:-runeblocks}" >> $GITHUB_ENV
+          echo "KEY_PASSWORD=${KEY_PASSWORD:-runeblocks123}" >> $GITHUB_ENV
+
+      - name: Build Signed Release APK and AAB
+        run: gradle assembleRelease bundleRelease --no-daemon
+
+      - name: Package RuStore Release Artifacts
+        run: |
+          mkdir -p release_out
+          cp app/build/outputs/apk/release/app-release.apk release_out/RuneBlocks-release.apk
+          cp app/build/outputs/bundle/release/app-release.aab release_out/RuneBlocks-release.aab
+          if [ "${{ steps.keystore.outputs.generated }}" = "true" ]; then
+            cp "$KEYSTORE_PATH" release_out/SAVE_THIS_KEYSTORE_release.keystore
+            cat << 'EOF' > release_out/READ_ME_KEYSTORE.txt
+          ВАЖНО! Сохрани файл SAVE_THIS_KEYSTORE_release.keystore в надёжном месте!
+          Без этого ключа ты не сможешь заливать обновления игры в RuStore.
+          Данные ключа:
+            alias: runeblocks
+            storePassword / keyPassword: runeblocks123
+          Чтобы использовать его в будущих сборках GitHub Actions, закодируй файл в base64
+          и добавь в Settings -> Secrets -> Actions как KEYSTORE_BASE64.
+          EOF
+          fi
+
+      - name: Upload RuStore APK & AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: RuneBlocks-RuStore-Release
+          path: release_out/*
+          retention-days: 30
